@@ -1,0 +1,64 @@
+# Environment & Secrets
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+backend/venv/
+backend/.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+*.log
+npm-debug.log*
+
+# Local SQLite Databases
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Generated FAISS Indexes & Vector Stores
+backend/vector_store/
+vector_store/
+*.faiss
+*.index
+
+# Uploads & Personal Documents (e.g. Adyapan offer letter PDF)
+uploads/*
+!uploads/.gitkeep
+backend/uploads/
+*Adyapan*
+*adyapan*
+*offer*letter*
+*Offer*Letter*
+*.pdf
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
