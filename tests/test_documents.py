@@ -16,14 +16,7 @@ def _build_pdf_bytes(pages: list[str]) -> bytes:
     return pdf_bytes
 
 
-def test_pdf_upload_extraction_detail_and_deletion(client, db_session, monkeypatch):
-    from app.rag.embeddings import EmbeddingService
-
-    def fake_embed_texts(self, texts):
-        return [[0.1] * 384 for _ in texts]
-
-    monkeypatch.setattr(EmbeddingService, "embed_texts", fake_embed_texts)
-
+def test_pdf_upload_extraction_detail_and_deletion(client, db_session):
     headers = register_and_get_headers(client, email="owner@hyundai.com")
     pdf_bytes = _build_pdf_bytes(
         [
@@ -51,6 +44,14 @@ def test_pdf_upload_extraction_detail_and_deletion(client, db_session, monkeypat
     assert doc_item["page_count"] == 2
     assert doc_item["chunk_count"] >= 2
 
+    chunks = list(
+        db_session.scalars(
+            select(DocumentChunk).where(DocumentChunk.document_id == doc_id)
+        ).all()
+    )
+    assert len(chunks) >= 2
+    assert len(chunks[0].embedding) == 384
+
     detail_resp = client.get(f"/api/documents/{doc_id}", headers=headers)
     assert detail_resp.status_code == 200
     detail = detail_resp.json()
@@ -77,15 +78,7 @@ def test_pdf_upload_extraction_detail_and_deletion(client, db_session, monkeypat
     assert remaining_chunks == 0
 
 
-def test_reject_non_pdf_and_enforce_user_isolation(client, monkeypatch):
-    from app.rag.embeddings import EmbeddingService
-
-    monkeypatch.setattr(
-        EmbeddingService,
-        "embed_texts",
-        lambda self, texts: [[0.2] * 384 for _ in texts],
-    )
-
+def test_reject_non_pdf_and_enforce_user_isolation(client):
     user_a = register_and_get_headers(client, email="usera@example.com")
     user_b = register_and_get_headers(client, email="userb@example.com")
 

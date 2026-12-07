@@ -17,7 +17,6 @@ class Settings(BaseSettings):
     DEBUG: bool = True
 
     DATABASE_URL: str = f"sqlite:///{(BACKEND_ROOT / 'hyundai_ai.db').as_posix()}"
-    FAISS_INDEX_PATH: str = str(BACKEND_ROOT / "vector_store" / "hyundai.index")
 
     SECRET_KEY: str = "change-this-to-a-secure-random-256-bit-secret-key"
     ALGORITHM: str = "HS256"
@@ -26,7 +25,7 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-120b"
 
-    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    EMBEDDING_MODEL: str = "lightweight-hybrid-bm25-hash"
     EMBEDDING_DIMENSION: int = 384
 
     UPLOAD_DIR: str = str(PROJECT_ROOT / "uploads")

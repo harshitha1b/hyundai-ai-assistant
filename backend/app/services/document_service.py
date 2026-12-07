@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 from app.models.document import Document, DocumentChunk, ProcessingStatus
 from app.rag.embeddings import get_embedding_service
-from app.rag.faiss_store import get_faiss_store
 from app.rag.pdf_processor import extract_and_chunk_pdf, infer_vehicle_model
 from app.schemas.document import (
     DocumentDetailResponse,
@@ -119,7 +118,7 @@ async def create_document_from_upload(
 
 
 def process_document_pipeline(document_id: int, bind: Engine) -> None:
-    """Extract text, chunk, embed, and index a document into SQLite and FAISS."""
+    """Extract text, chunk, embed, and index a document into SQLite."""
     SessionFactory = sessionmaker(autocommit=False, autoflush=False, bind=bind)
     db = SessionFactory()
     try:
@@ -132,15 +131,8 @@ def process_document_pipeline(document_id: int, bind: Engine) -> None:
         db.commit()
 
         # Remove any stale chunks before re-indexing to avoid partial duplicates.
-        stale_ids = list(
-            db.scalars(
-                select(DocumentChunk.id).where(DocumentChunk.document_id == document.id)
-            ).all()
-        )
-        if stale_ids:
-            get_faiss_store().remove_ids(stale_ids)
-            db.query(DocumentChunk).filter(DocumentChunk.document_id == document.id).delete()
-            db.commit()
+        db.query(DocumentChunk).filter(DocumentChunk.document_id == document.id).delete()
+        db.commit()
 
         processed = extract_and_chunk_pdf(
             file_path=Path(document.file_path),
@@ -163,10 +155,6 @@ def process_document_pipeline(document_id: int, bind: Engine) -> None:
             for chunk, vector in zip(processed.chunks, vectors)
         ]
         db.add_all(chunk_models)
-        db.flush()
-
-        chunk_ids = [chunk.id for chunk in chunk_models]
-        get_faiss_store().add_vectors(chunk_ids, vectors)
 
         document.page_count = processed.page_count
         document.processing_status = ProcessingStatus.COMPLETED.value
@@ -297,7 +285,7 @@ def get_user_document_detail(
 
 
 def delete_user_document(db: Session, user_id: int, document_id: int) -> None:
-    """Delete a user's document, its FAISS vectors, SQLite chunks, and PDF file."""
+    """Delete a user's document, its SQLite chunks/embeddings, and its PDF file."""
     document = db.scalar(
         select(Document).where(Document.id == document_id, Document.user_id == user_id)
     )
@@ -306,14 +294,6 @@ def delete_user_document(db: Session, user_id: int, document_id: int) -> None:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Document not found.",
         )
-
-    chunk_ids = list(
-        db.scalars(
-            select(DocumentChunk.id).where(DocumentChunk.document_id == document.id)
-        ).all()
-    )
-    if chunk_ids:
-        get_faiss_store().remove_ids(chunk_ids)
 
     file_path = Path(document.file_path)
     db.query(DocumentChunk).filter(DocumentChunk.document_id == document.id).delete()

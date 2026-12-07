@@ -49,7 +49,6 @@ def init_db() -> None:
     import app.models  # noqa: F401
 
     Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
-    Path(settings.FAISS_INDEX_PATH).parent.mkdir(parents=True, exist_ok=True)
 
     Base.metadata.create_all(bind=engine)
     logger.info("SQLite database schema initialized (%s).", settings.DATABASE_URL)

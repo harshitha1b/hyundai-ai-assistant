@@ -14,30 +14,8 @@ def _make_pdf(pages: list[str]) -> bytes:
     return data
 
 
-def _keyword_embedding(text: str) -> list[float]:
-    """Deterministic unit-test embedding reflecting Hyundai domain keywords."""
-    lower = text.lower()
-    dims = [
-        float("alcazar" in lower),
-        float("creta" in lower),
-        float("safety" in lower or "airbag" in lower or "adas" in lower),
-        float("engine" in lower or "turbo" in lower or "dct" in lower),
-        float("sunroof" in lower or "infotainment" in lower or "bose" in lower),
-        float("family" in lower or "6-seater" in lower or "7-seater" in lower),
-        float("i20" in lower or "aura" in lower or "city" in lower or "budget" in lower),
-    ]
-    return dims + [0.01] * (384 - len(dims))
-
-
 def test_rag_chat_citations_unsupported_question_and_isolation(client, monkeypatch):
-    from app.rag.embeddings import EmbeddingService
     from app.rag.llm_client import GroqLLMClient
-
-    monkeypatch.setattr(
-        EmbeddingService,
-        "embed_texts",
-        lambda self, texts: [_keyword_embedding(t) for t in texts],
-    )
 
     captured_prompts = []
 
@@ -68,6 +46,7 @@ def test_rag_chat_citations_unsupported_question_and_isolation(client, monkeypat
     )
     assert upload.status_code == 201
 
+    # Real lightweight embedding + BM25 retrieval should rank Page 2 first for safety query
     chat_resp = client.post(
         "/api/chat",
         headers=user_a,
@@ -79,10 +58,21 @@ def test_rag_chat_citations_unsupported_question_and_isolation(client, monkeypat
     assert "6 airbags" in data["answer"]
     assert len(data["sources"]) >= 1
     assert data["sources"][0]["document_name"] == "Alcazar.pdf"
-    assert any(src["page_number"] == 2 for src in data["sources"])
+    assert data["sources"][0]["page_number"] == 2
     assert "Alcazar.pdf" in captured_prompts[0][-1]["content"]
 
     conv_id = data["conversation_id"]
+
+    # Out-of-scope query for user A should return NOT_FOUND_RESPONSE without calling LLM
+    unrelated_resp = client.post(
+        "/api/chat",
+        headers=user_a,
+        json={"message": "What is the thrust of a Boeing 747 jet turbine?"},
+    )
+    assert unrelated_resp.status_code == 200
+    assert unrelated_resp.json()["answer"] == NOT_FOUND_RESPONSE
+    assert unrelated_resp.json()["grounded"] is False
+    assert unrelated_resp.json()["sources"] == []
 
     # User B has no brochures -> must receive NOT_FOUND_RESPONSE and cannot access User A's conversation
     chat_b = client.post(
@@ -106,14 +96,8 @@ def test_rag_chat_citations_unsupported_question_and_isolation(client, monkeypat
 
 
 def test_vehicle_comparison_and_customer_recommendation(client, monkeypatch):
-    from app.rag.embeddings import EmbeddingService
     from app.rag.llm_client import GroqLLMClient
 
-    monkeypatch.setattr(
-        EmbeddingService,
-        "embed_texts",
-        lambda self, texts: [_keyword_embedding(t) for t in texts],
-    )
     monkeypatch.setattr(
         GroqLLMClient,
         "generate_chat_completion",

@@ -43,16 +43,11 @@ def db_session():
 
 @pytest.fixture()
 def client(db_session, tmp_path, monkeypatch):
-    """Provide a FastAPI TestClient wired to test SQLite DB, uploads, and FAISS index."""
+    """Provide a FastAPI TestClient wired to test SQLite DB and temporary uploads."""
     from app.core.config import get_settings
 
     settings = get_settings()
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path / "uploads"))
-    monkeypatch.setattr(
-        settings,
-        "FAISS_INDEX_PATH",
-        str(tmp_path / "vector_store" / "test.index"),
-    )
 
     def override_get_db():
         try:
